@@ -1,0 +1,24 @@
+mysql_8/screen_news_standalone_rc.sql
+  s_0dfb976905ff25::t_b0e0e7a379a2db 1-1579
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16b447f6f5b0c82eb0e49343ae9409ba487655b7",
+  "prompts": {},
+  "humans": {
+    "h_d154d11af00b83": {
+      "author": "GASPAR, GYORGY <gyorgy.gaspar@lhsystems.com>"
+    }
+  },
+  "sessions": {
+    "s_0dfb976905ff25": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d6f91b66-d8b2-4c7d-aed5-717e73a26d69",
+        "model": "unknown"
+      },
+      "human_author": "GASPAR, GYORGY <gyorgy.gaspar@lhsystems.com>"
+    }
+  }
+}
