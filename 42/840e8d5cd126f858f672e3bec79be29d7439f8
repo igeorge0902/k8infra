@@ -1,0 +1,24 @@
+local/README.md
+  s_8c8c83709d7751::t_d5a44e4373b325 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42840e8d5cd126f858f672e3bec79be29d7439f8",
+  "prompts": {},
+  "humans": {
+    "h_d154d11af00b83": {
+      "author": "GASPAR, GYORGY <gyorgy.gaspar@lhsystems.com>"
+    }
+  },
+  "sessions": {
+    "s_8c8c83709d7751": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d8b2f70b-bb33-4211-9477-5d213957f978",
+        "model": "unknown"
+      },
+      "human_author": "GASPAR, GYORGY <gyorgy.gaspar@lhsystems.com>"
+    }
+  }
+}
