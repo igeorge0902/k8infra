@@ -370,6 +370,8 @@ spec:
           ports:
             - containerPort: 8888
           env:
+            - name: SIMPLE_SERVICE
+              value: http://simple-service-webapp:8085
             - name: DB_URL
               value: jdbc:mysql://mysql:3306/login_
             - name: QUARKUS_DATASOURCE_DB_KIND

@@ -13,7 +13,7 @@
 
 set -u
 
-SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+SCRIPT_DIR=$(cd ../"$(dirname "$0")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
 ALL_MODULES="dalogin mbook mbooks simple"
