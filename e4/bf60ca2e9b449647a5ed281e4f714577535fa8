@@ -1,0 +1,17 @@
+local/dev-backends.sh
+  h_d154d11af00b83 16
+quarkus-backend.yaml
+  h_d154d11af00b83 374
+  h_d154d11af00b83 373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4bf60ca2e9b449647a5ed281e4f714577535fa8",
+  "prompts": {},
+  "humans": {
+    "h_d154d11af00b83": {
+      "author": "GASPAR, GYORGY <gyorgy.gaspar@lhsystems.com>"
+    }
+  }
+}
