@@ -168,7 +168,7 @@ DROP TABLE IF EXISTS `Screen`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `Screen` (
   `screenId` varchar(255) NOT NULL,
-  `seats` int NOT NULL COMMENT 'It can hold the calculated nr of seats for a screen.',
+  `Seats` int NOT NULL COMMENT 'It can hold the calculated nr of seats for a screen.',
   `movie_movieId` int DEFAULT NULL,
   `screeningdates_screeningDatesId` int DEFAULT NULL,
   PRIMARY KEY (`screenId`),
@@ -264,7 +264,7 @@ SET @saved_cs_client     = @@character_set_client;
 /*!50503 SET character_set_client = utf8mb4 */;
 /*!50001 CREATE VIEW `seats_per_screen_on_venue` AS SELECT 
  1 AS `movieId`,
- 1 AS `movie`,
+ 1 AS `Movie`,
  1 AS `venue`,
  1 AS `secreenId`,
  1 AS `date`,
@@ -317,7 +317,7 @@ SET @saved_cs_client     = @@character_set_client;
 /*!50001 CREATE VIEW `tickets_per_user_per_purchase` AS SELECT 
  1 AS `user`,
  1 AS `movieId`,
- 1 AS `movie`,
+ 1 AS `Movie`,
  1 AS `venue`,
  1 AS `secreenId`,
  1 AS `date`,
@@ -380,7 +380,7 @@ UNLOCK TABLES;
 /*!50001 SET collation_connection      = utf8mb3_general_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013  SQL SECURITY DEFINER */
-/*!50001 VIEW `seats_per_screen_on_venue` AS select `movie`.`movieId` AS `movieId`,`movie`.`name` AS `movie`,`venues`.`name` AS `venue`,`screen`.`screenId` AS `secreenId`,`screeningdates`.`screeningDate` AS `date`,`seats`.`seatId` AS `seatId`,`seats`.`seatNumber` AS `seatNumber` from ((((`movie` join `screen` on((`screen`.`movie_movieId` = `movie`.`movieId`))) join `screeningdates` on((`screeningdates`.`screeningDatesId` = `screen`.`screeningdates_screeningDatesId`))) join `seats` on((`seats`.`screen_screenId` = `screen`.`screenId`))) join `venues` on((`venues`.`screen_screenId` = `screen`.`screenId`))) */;
+/*!50001 VIEW `seats_per_screen_on_venue` AS select `Movie`.`movieId` AS `movieId`,`Movie`.`name` AS `Movie`,`Venues`.`name` AS `venue`,`Screen`.`screenId` AS `secreenId`,`ScreeningDates`.`screeningDate` AS `date`,`Seats`.`seatId` AS `seatId`,`Seats`.`seatNumber` AS `seatNumber` from ((((`Movie` join `Screen` on((`Screen`.`movie_movieId` = `Movie`.`movieId`))) join `ScreeningDates` on((`ScreeningDates`.`screeningDatesId` = `Screen`.`screeningdates_screeningDatesId`))) join `Seats` on((`Seats`.`screen_screenId` = `Screen`.`screenId`))) join `Venues` on((`Venues`.`screen_screenId` = `Screen`.`screenId`))) */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
@@ -398,7 +398,7 @@ UNLOCK TABLES;
 /*!50001 SET collation_connection      = utf8mb3_general_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013  SQL SECURITY DEFINER */
-/*!50001 VIEW `tickets_per_user_per_purchase` AS select `purchase`.`uuid` AS `user`,`movie`.`movieId` AS `movieId`,`movie`.`name` AS `movie`,`venues`.`name` AS `venue`,`screen`.`screenId` AS `secreenId`,`screeningdates`.`screeningDate` AS `date`,`purchase`.`purchaseId` AS `purchaseId`,`ticket`.`ticketId` AS `ticketId`,`seats`.`seatId` AS `seatId` from ((((((`movie` join `screen` on((`screen`.`movie_movieId` = `movie`.`movieId`))) join `screeningdates` on((`screeningdates`.`screeningDatesId` = `screen`.`screeningdates_screeningDatesId`))) join `ticket` on((`ticket`.`screen_screenId` = `screen`.`screenId`))) join `purchase` on((`purchase`.`purchaseId` = `ticket`.`purchase_purchaseId`))) join `seats` on((`seats`.`seatId` = `ticket`.`seats_seatId`))) join `venues` on((`venues`.`screen_screenId` = `screen`.`screenId`))) */;
+/*!50001 VIEW `tickets_per_user_per_purchase` AS select `Purchase`.`uuid` AS `user`,`Movie`.`movieId` AS `movieId`,`Movie`.`name` AS `Movie`,`Venues`.`name` AS `venue`,`Screen`.`screenId` AS `secreenId`,`ScreeningDates`.`screeningDate` AS `date`,`Purchase`.`purchaseId` AS `purchaseId`,`Ticket`.`ticketId` AS `ticketId`,`Seats`.`seatId` AS `seatId` from ((((((`Movie` join `Screen` on((`Screen`.`movie_movieId` = `Movie`.`movieId`))) join `ScreeningDates` on((`ScreeningDates`.`screeningDatesId` = `Screen`.`screeningdates_screeningDatesId`))) join `Ticket` on((`Ticket`.`screen_screenId` = `Screen`.`screenId`))) join `Purchase` on((`Purchase`.`purchaseId` = `Ticket`.`purchase_purchaseId`))) join `Seats` on((`Seats`.`seatId` = `Ticket`.`seats_seatId`))) join `Venues` on((`Venues`.`screen_screenId` = `Screen`.`screenId`))) */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
