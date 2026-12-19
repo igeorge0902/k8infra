@@ -267,8 +267,8 @@ DELIMITER ;;
 /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `tokens` AFTER INSERT ON `last_seen` FOR EACH ROW BEGIN
     DECLARE deviceId_ char(255);
     DECLARE id_ char(255);
-    SELECT id, deviceId INTO id_, deviceId_ FROM Last_seen WHERE last_insert_id() = last_insert_id() ORDER BY id DESC LIMIT 1;
-    INSERT INTO Tokens (deviceId, devices_id) VALUES (deviceId_, id_);
+    SELECT id, deviceId INTO id_, deviceId_ FROM last_seen WHERE last_insert_id() = last_insert_id() ORDER BY id DESC LIMIT 1;
+    INSERT INTO tokens (deviceId, devices_id) VALUES (deviceId_, id_);
 END */;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -286,8 +286,8 @@ DELIMITER ;
 DELIMITER ;;
 /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `Last_seen_AFTER_UPDATE` AFTER UPDATE ON `last_seen` FOR EACH ROW BEGIN
     DECLARE deviceId_ char(255);
-    SELECT deviceId INTO deviceId_ FROM Last_seen WHERE last_insert_id() = last_insert_id() ORDER BY Session_ DESC LIMIT 1;
-    UPDATE Tokens SET Tokens.deviceId = deviceId_ WHERE Tokens.deviceId = deviceId_;
+    SELECT deviceId INTO deviceId_ FROM last_seen WHERE last_insert_id() = last_insert_id() ORDER BY Session_ DESC LIMIT 1;
+    UPDATE tokens SET tokens.deviceId = deviceId_ WHERE tokens.deviceId = deviceId_;
 END */;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -630,13 +630,13 @@ DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `copy_token2`(IN voucher_ char(255))
 BEGIN
   DECLARE token2_ char(255);
-  SELECT login_.Tokens.token2 INTO token2_
+  SELECT login_.tokens.token2 INTO token2_
     FROM login_.devices
     JOIN login_.vouchers ON login_.devices.uuid = login_.vouchers.uuid
-    JOIN login_.Tokens ON login_.Tokens.deviceId = login_.devices.deviceId
+    JOIN login_.tokens ON login_.tokens.deviceId = login_.devices.deviceId
     JOIN login_.voucher_states ON login_.voucher_states.voucher_ = vouchers.voucher_
     WHERE login_.vouchers.voucher_ = voucher_
-    ORDER BY login_.Tokens.TIME_ DESC LIMIT 1;
+    ORDER BY login_.tokens.TIME_ DESC LIMIT 1;
   UPDATE login_.voucher_states
     SET login_.voucher_states.activation_token = token2_
     WHERE login_.voucher_states.voucher_ = voucher_;
@@ -711,9 +711,9 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `find_email2`(IN email char(255))
 BEGIN
   DECLARE email_ char(255);
   SELECT email INTO email_ FROM login_.logins WHERE login_.logins.email = email;
-  SELECT forgotRequestToken, forgotRequestTime FROM login_.forgotPsw
-    WHERE login_.forgotPsw.forgotUserEmail = email_
-      AND login_.forgotPsw.isValid = 1;
+  SELECT forgotRequestToken, forgotRequestTime FROM login_.forgotpsw
+    WHERE login_.forgotpsw.forgotUserEmail = email_
+      AND login_.forgotpsw.isValid = 1;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -734,15 +734,15 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `forgot_password`(IN email char(255)
 BEGIN
   DECLARE forgotRequestToken_ char(255);
   DECLARE id_ int;
-  SELECT id, forgotRequestToken INTO id_, forgotRequestToken_ FROM forgotPsw WHERE forgotUserEmail = email;
+  SELECT id, forgotRequestToken INTO id_, forgotRequestToken_ FROM forgotpsw WHERE forgotUserEmail = email;
   IF forgotRequestToken_ IS NULL THEN
-    INSERT INTO forgotPsw (forgotUserEmail, forgotRequestTime) VALUES (email, time);
+    INSERT INTO forgotpsw (forgotUserEmail, forgotRequestTime) VALUES (email, time);
   ELSE
-    UPDATE forgotPsw
-    SET forgotPsw.forgotUserEmail = email, forgotPsw.forgotRequestTime = time, forgotPsw.isValid = 1
+    UPDATE forgotpsw
+    SET forgotpsw.forgotUserEmail = email, forgotpsw.forgotRequestTime = time, forgotpsw.isValid = 1
     WHERE id = id_;
   END IF;
-  SELECT forgotRequestToken FROM forgotPsw WHERE forgotUserEmail = email;
+  SELECT forgotRequestToken FROM forgotpsw WHERE forgotUserEmail = email;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -824,7 +824,7 @@ DELIMITER ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `get_token`(IN deviceId_ char(255))
 BEGIN
-  SELECT token1 FROM Tokens WHERE deviceId = deviceId_ ORDER BY TIME_ DESC LIMIT 1;
+  SELECT token1 FROM tokens WHERE deviceId = deviceId_ ORDER BY TIME_ DESC LIMIT 1;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -843,9 +843,9 @@ DELIMITER ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `get_token2`(IN deviceId_ char(255))
 BEGIN
-  SELECT Tokens.token2, Last_seen.Session_ FROM Tokens
-  JOIN Last_seen ON Tokens.deviceId = Last_seen.deviceId
-  WHERE Tokens.deviceId = deviceId_ ORDER BY Tokens.TIME_ DESC LIMIT 1;
+  SELECT tokens.token2, last_seen.Session_ FROM tokens
+  JOIN last_seen ON tokens.deviceId = last_seen.deviceId
+  WHERE tokens.deviceId = deviceId_ ORDER BY tokens.TIME_ DESC LIMIT 1;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -958,15 +958,15 @@ BEGIN
   DECLARE devices_ char(255);
   DECLARE id_ int;
   DECLARE idS_ int;
-  SELECT id, deviceId INTO id_, devices_ FROM Last_seen WHERE deviceId = deviceId_;
+  SELECT id, deviceId INTO id_, devices_ FROM last_seen WHERE deviceId = deviceId_;
   SELECT id INTO idS_ FROM device_states WHERE deviceId = deviceId_ ORDER BY TIME_ DESC LIMIT 1;
   IF deviceId_ != devices_ OR devices_ IS NULL THEN
-    INSERT INTO Last_seen (deviceId, Session_, devices_id) VALUES (deviceId_, sessionCreated_, idS_);
+    INSERT INTO last_seen (deviceId, Session_, devices_id) VALUES (deviceId_, sessionCreated_, idS_);
     UPDATE device_states SET SessionID = sessionID_ WHERE device_states.deviceId = deviceId_ AND device_states.id = idS_;
   ELSE
-    UPDATE Last_seen
-    SET Last_seen.Session_ = sessionCreated_
-    WHERE Last_seen.deviceId = deviceId_ AND Last_seen.id = id_;
+    UPDATE last_seen
+    SET last_seen.Session_ = sessionCreated_
+    WHERE last_seen.deviceId = deviceId_ AND last_seen.id = id_;
     UPDATE device_states SET SessionID = sessionID_
     WHERE device_states.deviceId = deviceId_ AND device_states.id = idS_;
   END IF;
@@ -1042,9 +1042,9 @@ BEGIN
   WHERE device_states.sessionID = sessionID_;
   SELECT deviceId INTO deviceId_ FROM device_states
   WHERE device_states.sessionID = sessionID_;
-  UPDATE Tokens
-  SET Tokens.token1 = 0 AND Tokens.token2 = 0
-  WHERE Tokens.deviceId = deviceId_;
+  UPDATE tokens
+  SET tokens.token1 = 0 AND tokens.token2 = 0
+  WHERE tokens.deviceId = deviceId_;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -1134,7 +1134,7 @@ BEGIN
   DECLARE id_ int;
   SELECT id INTO id_ FROM login_.logins WHERE login_.logins.email = email_;
   UPDATE login_.logins SET login_.logins.hash_ = pass_ WHERE login_.logins.id = id_;
-  UPDATE login_.forgotPsw SET login_.forgotPsw.isValid = 0 WHERE login_.forgotPsw.forgotUserEmail = email_;
+  UPDATE login_.forgotpsw SET login_.forgotpsw.isValid = 0 WHERE login_.forgotpsw.forgotUserEmail = email_;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
