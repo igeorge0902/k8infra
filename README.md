@@ -15,6 +15,7 @@ Kubernetes manifests, API tests, and deployment runbook for the Cinemas booking 
 | `k8infra/mysql_8/backup/` | Backup/archive files; not the canonical seed paths |
 | `k8infra/pictures/` | Repository-side image assets copied to the runtime `/pictures` mount |
 | `k8infra/gen-quarkus-backend.py` | Utility to regenerate the primary manifest from the legacy manifest |
+| `k8infra/railway/apache-proxy/` | Dockerized Apache reverse proxy for Railway private networking |
 | `k8infra/settings-local.xml` | Maven settings for local builds |
 | `k8infra/tls/` | Self-signed TLS certificate + key for the NGINX ingress |
 
