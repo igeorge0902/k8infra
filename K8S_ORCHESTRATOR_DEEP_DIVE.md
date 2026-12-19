@@ -17,7 +17,7 @@ The orchestrator sits between developer operations and existing infra assets.
 Inputs and dependencies:
 - Manifest: `k8infra/quarkus-backend.yaml`
 - Runbook: `k8infra/README-k8s-local.md`
-- Seed files: `mysql_8/login.sql`, `mysql_8/book.sql`
+- Seed files: `k8infra/mysql_8/login.sql`, `k8infra/mysql_8/book.sql`
 
 Target services explicitly managed in rollout order:
 1. `mysql`
@@ -181,9 +181,13 @@ Default timeout:
 Enabled only if `--seed` is passed.
 
 Actions:
-- Verifies `mysql_8/login.sql` exists
-- Verifies `mysql_8/book.sql` exists
+- Resolves and verifies `mysql_8/login.sql` and `mysql_8/book.sql` relative to the
+  orchestrator script directory, regardless of the caller's working directory
 - Executes both files against mysql deployment using root credentials
+- Copies `k8infra/pictures/` into the `pictures-pvc` mounted at `/pictures/`
+
+The files in `k8infra/mysql_8/` are full data snapshots; importing them overwrites
+table contents. View definers become the account performing the import.
 
 ### Phase 5: endpoint checks
 Uses:
@@ -258,14 +262,14 @@ Diagnostic quality:
 ## 9) Idempotency and rerun behavior
 
 Generally idempotent:
-- `up` can be rerun safely due to apply semantics and readiness gates
+- `up` without `--seed` can be rerun safely due to apply semantics and readiness gates
 - `status` is read-only
 - `restart` without `--build` is safe and scoped
 - `down` repeated calls are safe (already scaled deployments remain at 0)
 
 State persistence:
 - `down` preserves PVC-backed data
-- Seed behavior depends on SQL script design and DB objects; current scripts are intended for repeated local use
+- `up --seed` is opt-in; its full data snapshots overwrite table contents when imported
 
 ---
 
@@ -328,7 +332,7 @@ If adding another service to managed lifecycle:
 ### Functional contract
 - [ ] `help` usage is complete and accurate
 - [ ] `up` performs all 5 phases
-- [ ] `up --seed` imports both SQL files
+- [ ] `up --seed` imports both SQL files and populates the pictures PVC from `k8infra/pictures/`
 - [ ] `status` reports both K8s resource view and endpoint reachability
 - [ ] `restart <service>` is service-scoped only
 - [ ] `restart <service> --build` updates image path and deployment

@@ -1,13 +1,20 @@
 # Local backend launcher
 
-`scripts/dev-backends.sh` runs the Quarkus backends with `./mvnw quarkus:dev` on the ports that the
+`local/dev-backends.sh` runs the Quarkus backends with `./mvnw quarkus:dev` on the ports that the
 local Apache (`/opt/homebrew/etc/httpd/httpd.conf`) proxies to. It does not change Apache.
 
+The launcher resolves its own directory and uses `k8infra/local/../..` as the Cinemas checkout
+root, independently of your current working directory. Examples below use `k8infra/local/`:
+
 ```bash
-scripts/dev-backends.sh                 # all four modules
-scripts/dev-backends.sh dalogin mbook   # selected modules (aliases: login, simple, full dir names)
-scripts/dev-backends.sh --help
+./dev-backends.sh                 # all four modules
+./dev-backends.sh dalogin mbook   # selected modules (aliases: login, simple, full dir names)
+./dev-backends.sh --help
 ```
+
+From the Cinemas checkout root, use `./k8infra/local/dev-backends.sh`; from `k8infra/`, use
+`./local/dev-backends.sh`. From any other directory, use the absolute path to the script.
+The same module arguments and `--help` work with each invocation.
 
 | Module | Apache path | HTTP port | Debug port |
 |---|---|---|---|
@@ -52,7 +59,8 @@ Start these yourself; the script does not start them:
 - The port check runs once before startup, so another process can still take a port in between.
 - If `lsof` is missing, the port check is skipped with a warning.
 - If the terminal has `stty tostop` set, the background log followers may stop. Use
-  `CINEMAS_FOLLOW_LOGS=0` and `tail -f .dev-logs/*.log` instead.
+  `CINEMAS_FOLLOW_LOGS=0` and `tail -f ../../.dev-logs/*.log` from `k8infra/local/` instead
+  (or use the absolute path to the checkout's `.dev-logs/` directory).
 - `kill -9` on the script skips cleanup. In that case, stop the remaining processes by the
   process-group IDs printed at startup.
 - If you start the script as a background job from a non-interactive shell (no job control),

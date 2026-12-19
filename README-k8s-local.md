@@ -43,11 +43,10 @@ minikube addons enable ingress
 
 ## 2) Build Quarkus artifacts + container images
 
-From repo root:
-
-```bash
-cd /Users/gyorgy.gaspar/work/cinemas/cinemas
-```
+Run the following build and image commands from the Cinemas checkout root, the directory
+containing `dalogin-quarkus/`, `mbook-quarkus/`,
+`mbooks-quarkus/`, `simple-service-webapp-quarkus/`, and `k8infra/`. Paths in this
+runbook that begin with `k8infra/` are relative to that directory.
 
 Build JAR layouts first:
 
@@ -119,7 +118,7 @@ chmod +x k8infra/k8s-orchestrator.sh
 # Full startup (runtime checks + apply + dependency-aware rollout + endpoint checks)
 ./k8infra/k8s-orchestrator.sh up
 
-# Optional: include SQL seed import (mysql_8/login.sql + mysql_8/book.sql)
+# Optional: import the full SQL snapshots and populate the pictures PVC from k8infra/pictures/
 ./k8infra/k8s-orchestrator.sh up --seed
 
 # Health snapshot (deployments/pods/services/ingress + endpoint reachability)
@@ -135,6 +134,9 @@ chmod +x k8infra/k8s-orchestrator.sh
 ./k8infra/k8s-orchestrator.sh down
 ```
 
+The orchestrator resolves SQL files relative to its own directory, so `--seed`
+works regardless of the caller's current working directory.
+
 The orchestrator enforces startup order for app dependencies:
 `mysql` -> `dalogin` -> `mbook` -> `mbooks` -> `simple-service-webapp`.
 If a dependency does not become ready in time, it exits non-zero at that step.
@@ -143,27 +145,41 @@ If a dependency does not become ready in time, it exits non-zero at that step.
 
 The manifest creates empty `login_` and `book` databases via an init ConfigMap.
 MySQL data is persisted on a PVC (`mysql-pvc`) — the import below only needs to
-be run once per cluster (it survives pod restarts):
+be run once per cluster (it survives pod restarts). Run these commands from the
+repository root; the authoritative snapshots are `k8infra/mysql_8/login.sql`
+and `k8infra/mysql_8/book.sql`:
 
 ```bash
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/login.sql
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/book.sql
+MYSQL_POD=$(kubectl -n cinemas get pod -l app=mysql \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n cinemas cp k8infra/mysql_8/login.sql "$MYSQL_POD:/tmp/login.sql"
+kubectl -n cinemas cp k8infra/mysql_8/book.sql "$MYSQL_POD:/tmp/book.sql"
+kubectl -n cinemas exec -it "$MYSQL_POD" -- mysql -uroot -p
 ```
 
-> Both SQL scripts are **self-contained** — they include correct table-name casing
-> for triggers, `login_.` references in all stored procedures, and the `profilePicture`
-> column on `logins`. No further fix scripts need to be applied.
+> These SQL files are full data snapshots. Importing them overwrites table contents
+> in their databases; do not use them when existing table data must be retained.
+> View definers become the account performing the import.
+> Enter the database password at the interactive prompt. Do not place credentials
+> in command arguments, shell history, or documentation.
+
+At the `mysql>` prompt, import each snapshot:
+
+```sql
+source /tmp/login.sql;
+source /tmp/book.sql;
+```
 
 > **Important:** Do **not** create a database named `login` (without underscore).
-> Only `login_` should exist. If a stale `login` database is present, drop it:
-> `kubectl -n cinemas exec deploy/mysql -- mysql -uroot -prootpw -e "DROP DATABASE IF EXISTS login;"`
+> Only `login_` should exist. If a stale `login` database is present, connect
+> interactively and run `DROP DATABASE IF EXISTS login;` at the `mysql>` prompt.
 
-Verify:
+Verify from the interactive `mysql>` prompt:
 
-```bash
-kubectl -n cinemas exec deploy/mysql -- mysql -uroot -prootpw \
-  -e "SELECT COUNT(*) AS users FROM login_.logins; SELECT COUNT(*) AS movies FROM book.movie;"
-# → users 5, movies 103
+```sql
+SELECT COUNT(*) AS users FROM login_.logins;
+SELECT COUNT(*) AS movies FROM book.movie;
+# Counts depend on the imported snapshot.
 ```
 
 ## 4a) Restore from an external MySQL master (optional)
@@ -193,30 +209,28 @@ mysqldump -h <master-host> -u root -p \
 ### Import into the K8s MySQL pod
 
 ```bash
-# Drop and recreate to get a clean slate
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw \
-  -e "DROP DATABASE IF EXISTS login_; DROP DATABASE IF EXISTS book;"
-
-# Import the dump
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < master-dump.sql
-
-# Re-grant privileges (the dump may not include user grants)
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw \
-  -e "CREATE USER IF NOT EXISTS 'sqluser'@'%' IDENTIFIED BY 'sqluserpw';
-      GRANT ALL PRIVILEGES ON login_.* TO 'sqluser'@'%';
-      GRANT ALL PRIVILEGES ON book.* TO 'sqluser'@'%';
-      FLUSH PRIVILEGES;"
+MYSQL_POD=$(kubectl -n cinemas get pod -l app=mysql \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n cinemas cp master-dump.sql "$MYSQL_POD:/tmp/master-dump.sql"
+kubectl -n cinemas exec -it "$MYSQL_POD" -- mysql -uroot -p
 ```
+
+At the `mysql>` prompt, after authenticating, run the destructive restore statements:
+
+```sql
+DROP DATABASE IF EXISTS login_;
+DROP DATABASE IF EXISTS book;
+source /tmp/master-dump.sql;
+```
+
+If the dump omits user grants, provision or rotate database users through the
+approved credential-management process. Do not place credentials in this runbook.
 
 ### Or just use the repo SQL files
 
-If you don't have access to the external master, the repo SQL dumps are the
-canonical seed data source:
-
-```bash
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/login.sql
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/book.sql
-```
+If you don't have access to the external master, the SQL snapshots in
+`k8infra/mysql_8/login.sql` and `k8infra/mysql_8/book.sql` are the canonical
+seed data source. Use the interactive import procedure in [step 4](#4-seed-databases).
 
 ### Persisting data across pod restarts
 
@@ -231,9 +245,9 @@ PVC and re-apply the manifest, then re-seed:
 ```bash
 kubectl -n cinemas delete pvc mysql-pvc
 kubectl apply -f k8infra/quarkus-backend.yaml
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/login.sql
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < mysql_8/book.sql
 ```
+
+Then seed the two canonical snapshots using [step 4](#4-seed-databases).
 
 ### Re-sync workflow (restore from master again)
 
@@ -247,15 +261,12 @@ mysqldump -h <master-host> -u root -p \
   --single-transaction --set-gtid-purged=OFF \
   > master-dump.sql
 
-# 2. Drop everything and re-import
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw \
-  -e "DROP DATABASE IF EXISTS login_; DROP DATABASE IF EXISTS book;"
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw < master-dump.sql
-kubectl -n cinemas exec -i deploy/mysql -- mysql -uroot -prootpw \
-  -e "CREATE USER IF NOT EXISTS 'sqluser'@'%' IDENTIFIED BY 'sqluserpw';
-      GRANT ALL PRIVILEGES ON login_.* TO 'sqluser'@'%';
-      GRANT ALL PRIVILEGES ON book.* TO 'sqluser'@'%';
-      FLUSH PRIVILEGES;"
+# 2. Copy the dump into the MySQL pod, then use the interactive import procedure
+MYSQL_POD=$(kubectl -n cinemas get pod -l app=mysql \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n cinemas cp master-dump.sql "$MYSQL_POD:/tmp/master-dump.sql"
+kubectl -n cinemas exec -it "$MYSQL_POD" -- mysql -uroot -p
+# Then follow the SQL statements in section 4a at the mysql client prompt.
 
 # 3. Restart services to clear Hibernate L2 cache and connection pools
 kubectl -n cinemas rollout restart deployment/dalogin deployment/mbook deployment/mbooks
@@ -270,18 +281,18 @@ kubectl -n cinemas rollout restart deployment/dalogin deployment/mbook deploymen
 ## 4b) Populate pictures volume
 
 The `simple-service-webapp` pod serves images from a PVC.
-Copy the repo `pictures/` content into the running pod:
+From the repository root, copy `k8infra/pictures/` into the running pod:
 
 ```bash
-kubectl -n cinemas cp pictures/ \
+kubectl -n cinemas cp k8infra/pictures/. \
   $(kubectl -n cinemas get pod -l app=simple-service-webapp \
-      -o jsonpath='{.items[0].metadata.name}'):/
+      -o jsonpath='{.items[0].metadata.name}'):/pictures/
 ```
 
 Alternatively, for local Minikube you can mount the host folder directly:
 
 ```bash
-minikube mount $(pwd)/pictures:/pictures &
+minikube mount $(pwd)/k8infra/pictures:/pictures &
 ```
 
 and change the PVC to a `hostPath` volume pointing to `/pictures`.
@@ -320,11 +331,17 @@ Point `milo.crabdance.com` to localhost (iOS simulator uses host DNS):
 echo "127.0.0.1 milo.crabdance.com" | sudo tee -a /etc/hosts
 ```
 
-Flush any leftover `pf` rules from a previous qemu2 setup (they intercept port 443):
+Do not flush the PF ruleset to clear a possible redirect. `pfctl -F all` removes all active
+PF rules, not just a port-443 redirect, and can disrupt unrelated system networking. Inspect
+the active rules first:
 
 ```bash
-sudo pfctl -F all 2>/dev/null; true
+sudo pfctl -sn
+sudo pfctl -sr
 ```
+
+If a stale redirect is present, identify the configuration or anchor that owns it and remove
+only that rule using its owner-managed procedure. Do not use a blanket PF flush.
 
 The ingress addon may create the controller service as `NodePort` instead of `LoadBalancer`.
 Check and patch if needed (the tunnel only assigns IPs to `LoadBalancer` services):
@@ -387,9 +404,19 @@ curl -sk https://milo.crabdance.com/simple-service-webapp/webapi/myresource
 
 ## 7) Run the API tests
 
+Use system Maven 3 and JDK 21. Run the command from the Cinemas checkout root.
+`MAVEN_BASEDIR` resolves to `k8infra/` inside the subshell and prevents the smoke
+module's `.mvn/maven.config` from loading a workstation-specific settings path.
+This safe default disables live calls, including the booking-race test:
+
 ```bash
-(cd k8infra/api-smoke-restassured && mvn test)
+(cd k8infra && MAVEN_BASEDIR="$PWD" mvn -s settings-local.xml \
+  -f api-smoke-restassured/pom.xml test -DsmokeLive=false)
 ```
+
+The repository's Maven settings file is `settings-local.xml` (use
+`k8infra/settings-local.xml` when invoking Maven from the repository root).
+See [the smoke-test README](api-smoke-restassured/README.md) for controlled live runs.
 
 
 ## 8) Redeploy after code changes
@@ -494,7 +521,7 @@ kubectl -n cinemas get pods -w
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `minikube tunnel` won't bind to 443 | Old `pf` redirect rule from qemu2 setup intercepting port 443 | `sudo pfctl -F all` to flush all pf rules, tunnel will bind immediately |
+| `minikube tunnel` won't bind to 443 | A PF rule may redirect port 443 | Inspect `sudo pfctl -sn` and `sudo pfctl -sr`; identify the owning configuration and remove only its specific stale rule. Never use `pfctl -F all`: it flushes all active PF rules system-wide. |
 | Ingress external IP stays `<pending>` | Ingress addon created the service as `NodePort` instead of `LoadBalancer` | `kubectl -n ingress-nginx patch svc ingress-nginx-controller -p '{"spec":{"type":"LoadBalancer"}}'` |
 | iOS: `NSURLErrorDomain: -1003` or `Code=57` | Tunnel not running, or `/etc/hosts` missing | Start `sudo minikube tunnel`, verify `/etc/hosts` |
 | `ImagePullBackOff` on pods | Images not loaded into Minikube | Re-run image build/load (step 2) |
@@ -529,19 +556,24 @@ done
 
 ### Networking (qemu2)
 
-Instead of `minikube tunnel`, you must use port-forward + pf redirect:
+Instead of `minikube tunnel`, qemu2 requires port-forwarding and a PF redirect. This legacy
+setup is not scoped to a dedicated PF anchor; it changes the active system PF ruleset. Do not
+use it on a shared or system-managed machine. Prefer `minikube tunnel` unless you can install
+and later remove the redirect through a PF configuration/anchor managed specifically for this
+purpose. The commands below start only the port-forward; configure the redirect separately
+through that managed PF mechanism.
 
 ```bash
-kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8443:443 &
-echo "rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 443 -> 127.0.0.1 port 8443" \
-  | sudo pfctl -ef -
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8443:443
 ```
 
-> **⚠️ Both commands do not survive a reboot or sleep/wake.** The port-forward
-> process dies silently and must be re-run. This is the main reason the Docker
-> driver is recommended instead.
+Run the port-forward in a dedicated terminal and stop it with Ctrl+C. A PF redirect is
+independent of this process; inspect `sudo pfctl -sn` and `sudo pfctl -sr` to verify the
+active rules, and use only the owning managed configuration to remove the specific redirect.
+Never use `pfctl -F all` for teardown: it flushes all active PF rules system-wide.
 
-To tear down: `sudo pfctl -F all` and kill the port-forward background process.
+The port-forward does not survive a reboot or sleep/wake and must be restarted. This is the
+main reason the Docker driver is recommended instead.
 
 ### Redeploy (qemu2)
 

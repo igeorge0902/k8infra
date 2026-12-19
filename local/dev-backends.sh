@@ -9,12 +9,12 @@
 #
 # Foreground supervisor: Ctrl+C (or any child exiting) stops every process
 # group this script started. It never touches pre-existing listeners.
-# Bash 3.2 compatible (macOS /bin/bash). See scripts/README.md.
+# Bash 3.2 compatible (macOS /bin/bash). See local/README.md.
 
 set -u
 
-SCRIPT_DIR=$(cd ../"$(dirname "$0")" && pwd)
-ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd -P) || exit 1
 
 ALL_MODULES="dalogin mbook mbooks simple"
 

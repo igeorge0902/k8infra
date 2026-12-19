@@ -71,7 +71,8 @@ Notes:
   - up applies k8infra/quarkus-backend.yaml.
   - up waits for infrastructure, observability and application deployments.
   - up ... status runs startup followed by an immediate status snapshot.
-  - up --seed also imports mysql_8/login.sql and mysql_8/book.sql.
+  - up --seed imports k8infra/mysql_8/login.sql and k8infra/mysql_8/book.sql.
+    Seed paths are resolved relative to this script, not the current directory.
   - down scales all deployments in namespace cinemas to 0.
   - PVCs are preserved by down.
   - off performs down, then stops minikube and colima.
@@ -257,8 +258,8 @@ check_endpoint() {
 # ---------------------------------------------------------------------------
 
 seed_mysql() {
-  local login_sql="${REPO_ROOT}/mysql_8/login.sql"
-  local book_sql="${REPO_ROOT}/mysql_8/book.sql"
+  local login_sql="${SCRIPT_DIR}/mysql_8/login.sql"
+  local book_sql="${SCRIPT_DIR}/mysql_8/book.sql"
 
   [[ -f "${login_sql}" ]] ||
     fail "Missing SQL seed file: ${login_sql}"
@@ -266,12 +267,12 @@ seed_mysql() {
   [[ -f "${book_sql}" ]] ||
     fail "Missing SQL seed file: ${book_sql}"
 
-  info "Seeding mysql with mysql_8/login.sql"
+  info "Seeding mysql with k8infra/mysql_8/login.sql"
 
   kubectl -n "${NAMESPACE}" exec -i deploy/mysql -- \
     mysql -uroot -prootpw < "${login_sql}"
 
-  info "Seeding mysql with mysql_8/book.sql"
+  info "Seeding mysql with k8infra/mysql_8/book.sql"
 
   kubectl -n "${NAMESPACE}" exec -i deploy/mysql -- \
     mysql -uroot -prootpw < "${book_sql}"
@@ -284,7 +285,7 @@ seed_mysql() {
 # ---------------------------------------------------------------------------
 
 populate_pictures() {
-  local pictures_dir="${REPO_ROOT}/pictures"
+  local pictures_dir="${SCRIPT_DIR}/pictures"
   local pod
 
   [[ -d "${pictures_dir}" ]] || fail "Pictures directory not found: ${pictures_dir}"
